@@ -7,6 +7,9 @@
  * second message with the same id, and then the keyboard focus.
  *
  * A note is never lost: closing it any way saves what's written.
+ *
+ * Pinned, it stays on screen (and on top) when you click into another app,
+ * until you close it; the next note starts unpinned again.
  * Opened in a plain browser, it shows a demo. */
 (() => {
   'use strict';
@@ -23,12 +26,14 @@
   let visible = false;
   let shownAt = 0;
   let filled = 0; // the id whose selected text is already in the box
+  let pinned = false;
+  const pin = $('pin');
 
   function act(kind, extra) {
     if (!current) return;
     const args = { id: current.id, kind, text: null, ...extra };
     const send = () => invoke('quick_act', args).catch((e) => console.error('quick_act', e));
-    if (kind === 'drag') return send();
+    if (kind === 'drag' || kind === 'pin' || kind === 'unpin') return send();
     if (!visible) return;
     hide();
     setTimeout(send, OUT_MS);
@@ -68,6 +73,7 @@
     if (fresh) {
       box.value = '';
       filled = 0;
+      showPinned(false);
     }
     // The selected text goes first; whatever was typed meanwhile stays.
     if (p.text && filled !== p.id) {
@@ -90,7 +96,23 @@
     if (document.hasFocus()) focusBox();
   }
 
+  /** How the pin looks; the backend is told separately (see `setPinned`). */
+  function showPinned(on) {
+    pinned = on;
+    const what = on ? 'Unpin: close when you click elsewhere (Ctrl+P)' : 'Pin: stay open when you click elsewhere (Ctrl+P)';
+    pin.setAttribute('aria-pressed', String(on));
+    pin.setAttribute('aria-label', what);
+    pin.title = what;
+    card.classList.toggle('is-pinned', on);
+  }
+
+  function setPinned(on) {
+    showPinned(on);
+    act(on ? 'pin' : 'unpin');
+  }
+
   box.addEventListener('input', () => { fit(); layout(); });
+  pin.addEventListener('click', () => { setPinned(!pinned); focusBox(); });
   $('close').addEventListener('click', dismiss);
   $('save').addEventListener('click', dismiss);
   $('all').addEventListener('click', () => act('notes', { text: box.value }));
@@ -107,17 +129,22 @@
   }
 
   document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'p') {
+      e.preventDefault();
+      setPinned(!pinned);
+      return;
+    }
     if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) {
       e.preventDefault();
       dismiss();
     }
   });
 
-  // Clicking elsewhere saves and closes. Dragging drops the focus for a
-  // blink, so only if it stays away.
+  // Clicking elsewhere saves and closes, unless the note is pinned.
+  // Dragging drops the focus for a blink, so only if it stays away.
   let blurTimer = 0;
   window.addEventListener('blur', () => {
-    if (!visible || performance.now() - shownAt <= 300) return;
+    if (!visible || pinned || performance.now() - shownAt <= 300) return;
     clearTimeout(blurTimer);
     blurTimer = setTimeout(() => { if (!document.hasFocus()) dismiss(); }, 200);
   });
@@ -137,6 +164,7 @@
       box.value = '';
       source.textContent = '';
       box.style.height = '';
+      showPinned(false);
       card.classList.remove('is-in', 'is-out');
       card.classList.add('is-ready');
     });

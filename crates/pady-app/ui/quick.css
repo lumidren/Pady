@@ -125,6 +125,14 @@ body { padding: 14px; width: 380px; }
 }
 .icon-btn:hover { background: var(--btn-hover); color: var(--text); }
 
+/* Pinned: the pin lights up and the card keeps a faint accent edge, so a
+   note left open on top of other apps reads as on purpose. */
+.pin-btn svg { transition: transform 0.15s; }
+.pin-btn[aria-pressed="true"] { background: var(--accent-grad); color: #fff; box-shadow: 0 2px 10px -3px var(--glow); }
+.pin-btn[aria-pressed="true"] svg { transform: rotate(-35deg); }
+.pin-btn[aria-pressed="true"]:hover { filter: brightness(1.08); }
+.card.is-pinned { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+
 svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 
 .body { padding: 8px 8px 2px; }
