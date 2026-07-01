@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- **Pady no longer piles up handles over days of use** (Windows). Each time the touchpad listener was replaced (after sleep, after unlocking, after a quiet spell) it left its sleep and unlock notifications registered, about seven handles a time: around a thousand after ten days on a laptop that sleeps often. Nothing broke, but it grew for as long as Pady ran. The listener now gives them back when it stops, and a test restarts it 300 times to keep it that way.
+
 ### Security
 
 - **Updated the `serde_json` library to 1.0.157.** Version 1.0.154 had three advisories published in December 2026 (RUSTSEC-2026-0649, -0650 and -0659), one of them a stack overflow on deeply nested untrusted JSON. Pady only reads its own notes and settings files with it, so no way to trigger them in Pady is known; the update keeps the dependency check clean.

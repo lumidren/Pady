@@ -178,3 +178,45 @@ fn a_million_frames_leave_the_engine_no_bigger() {
         (after.memory.saturating_sub(before.memory)) >> 10
     );
 }
+
+/// The app replaces its touchpad listener after every sleep, unlock and
+/// quiet spell: over a hundred times in three weeks on a laptop. Each
+/// listener is a thread, a hidden window, a Raw Input registration and an
+/// open device; none of them may be left behind. Needs a touchpad, so it
+/// does nothing on a build machine without one.
+#[cfg(windows)]
+#[test]
+fn restarting_the_touchpad_listener_leaks_nothing() {
+    let restart = |times: usize| -> bool {
+        for _ in 0..times {
+            let (tx, _rx) = unbounded::<TouchFrame>();
+            let Ok(listener) = pady_input::start(tx) else { return false };
+            listener.stop(std::time::Duration::from_secs(2));
+            assert!(!listener.is_alive(), "the listener thread did not stop");
+        }
+        true
+    };
+    // Warm up: libraries load, the window class is registered.
+    if !restart(10) {
+        println!("no touchpad here: skipped");
+        return;
+    }
+    let before = footprint();
+    assert!(restart(300));
+    // Threads that have just ended release their handles a moment later.
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    let after = footprint();
+    println!(
+        "300 restarts: handles {} -> {}, memory {} -> {} KB",
+        before.handles,
+        after.handles,
+        before.memory >> 10,
+        after.memory >> 10
+    );
+    assert!(after.handles <= before.handles + 8, "handles grew from {} to {}", before.handles, after.handles);
+    assert!(
+        after.memory <= before.memory + 8 * MB,
+        "memory grew by {} KB",
+        after.memory.saturating_sub(before.memory) >> 10
+    );
+}
