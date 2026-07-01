@@ -1,10 +1,10 @@
 # Changelog
 
-## 1.0.0 (2026-11-27)
+## 1.0.0 (2026-12-01)
 
 The first public release.
 
-A build was first published under this number on 20 November 2026; this one replaces it and adds note titles, the trim setting and the fixes listed below. If you installed that earlier build, download Pady again: a copy cannot update itself to a release with the same number.
+Earlier builds were published under this number on 20 and 27 November 2026; this one replaces them and adds note titles, filters for notes, the "Cut" notice, the trim setting and the fixes listed below. If you installed an earlier build, download Pady again: a copy cannot update itself to a release with the same number.
 
 Pady gives a precision touchpad 33 multi-finger gestures (taps, double and triple taps, holds, swipes, pinches and a three-finger drag) and lets each one run an action: a shortcut, volume, brightness, media keys, a link, an app, a command, the app switcher, a quick note. Gestures can differ per app, five starter presets get you going, and a first-run tutorial shows the basics. It runs as one small process in the tray, updates itself, keeps a backup of your settings before every change, and sends nothing anywhere.
 
