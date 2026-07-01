@@ -359,7 +359,7 @@ Bug reports, gesture ideas and pull requests are all welcome. Open an [issue](ht
 Windows releases will be signed so you can check they come from this project. Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
 
 > [!NOTE]
-> Signing through SignPath is being set up, and the application is still pending. Until it's approved, Windows installers, v1.0.0 included, are **not** code-signed. Each release lists SHA-256 checksums for every file, and update files are always signed with Pady's updater key, which the app checks before installing anything.
+> Signing through SignPath is being set up, and the application is still pending. Until it's approved, Windows installers, v1.0.1 included, are **not** code-signed. Each release lists SHA-256 checksums for every file, and update files are always signed with Pady's updater key, which the app checks before installing anything.
 
 - **Committers and reviewers:** [lumidren](https://github.com/lumidren)
 - **Approvers:** [lumidren](https://github.com/lumidren)
