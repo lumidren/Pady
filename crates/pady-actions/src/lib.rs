@@ -107,6 +107,8 @@ pub fn selected_text(wait: std::time::Duration) -> Result<Option<String>, Action
 static TRIM_PASTE: AtomicBool = AtomicBool::new(false);
 /// Called right before Pady writes to the clipboard.
 static CLIPBOARD_WRITE: OnceLock<fn()> = OnceLock::new();
+/// Called right before a gesture presses a cut shortcut.
+static CUT_SENT: OnceLock<fn()> = OnceLock::new();
 
 /// Turn "Trim spaces when pasting" on or off (Windows; nothing happens
 /// elsewhere). On: a gesture that pastes (Ctrl+V or Shift+Insert) first
@@ -122,6 +124,20 @@ pub fn set_trim_paste(on: bool) {
 /// first hook set stays.
 pub fn on_clipboard_write(hook: fn()) {
     let _ = CLIPBOARD_WRITE.set(hook);
+}
+
+/// Have `hook` called right before a gesture presses Ctrl+X or
+/// Shift+Delete, so the app can call the clipboard change that follows a
+/// cut rather than a copy. The first hook set stays.
+pub fn on_cut(hook: fn()) {
+    let _ = CUT_SENT.set(hook);
+}
+
+#[cfg(windows)]
+pub(crate) fn cut_coming() {
+    if let Some(hook) = CUT_SENT.get() {
+        hook();
+    }
 }
 
 #[cfg(windows)]

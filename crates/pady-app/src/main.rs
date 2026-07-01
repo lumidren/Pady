@@ -936,6 +936,7 @@ fn main() {
             let effects = pady_overlay::Effects::spawn();
             // Pady's own write of a trimmed line is not a copy of yours.
             pady_actions::on_clipboard_write(|| pady_overlay::quiet_clipboard(Duration::from_millis(500)));
+            pady_actions::on_cut(|| pady_overlay::cut_coming(Duration::from_millis(1500)));
             apply_look(&config.get().settings);
             if let Some(toasts) = &toasts {
                 toasts.watch_clipboard(copy_notice_wanted(&config.get().settings));

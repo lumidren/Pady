@@ -131,6 +131,9 @@ impl Executor for WindowsExecutor {
                             log::debug!("the copied text was left as it is: {e}");
                         }
                     }
+                    if combo.is_cut() {
+                        crate::cut_coming();
+                    }
                     send_combo(&combo)
                 }
             }

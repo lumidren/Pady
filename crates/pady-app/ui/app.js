@@ -2746,7 +2746,7 @@
 
     function noticesPanel() {
       setUI.noticePanel = panel('info', 'Notices', 'The small pill in the top-right corner that tells you what happened',
-        subRow('show_copy_notice', '“Copied” and “Pasted”', 'When you copy, or paste with a gesture. Pady is told that you copied, never what.', true),
+        subRow('show_copy_notice', '“Copied”, “Cut” and “Pasted”', 'When you copy or cut, or paste with a gesture. Pady is told that you copied, never what.', true),
         subRow('anim_language', 'Keyboard language', 'Switch your keyboard language and the pill names it, like “Arabic” or “English”.', true),
         subRow('anim_notices', 'Media notices', 'Play/pause and track changes, since there’s nothing else to see.', true),
         subRow('anim_screenshot', 'Screenshot', 'Says “Screenshot” when a gesture takes one.', true),
