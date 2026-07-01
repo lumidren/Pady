@@ -3770,7 +3770,7 @@
 
   const NOTE_COLORS = [['', 'None'], ['yellow', 'Yellow'], ['orange', 'Orange'], ['red', 'Red'], ['pink', 'Pink'], ['purple', 'Purple'], ['blue', 'Blue'], ['teal', 'Teal'], ['green', 'Green'], ['gray', 'Gray']];
   const NOTE_PREFS = { sort: 'edited', pinnedFirst: true, density: 'comfortable', font: 'sans', size: 2, preview: false, spellcheck: true, wrap: true };
-  const notesUI = { built: false, notes: [], open: null, timer: 0, query: '', tag: null, color: null, prefs: { ...NOTE_PREFS } };
+  const notesUI = { built: false, notes: [], open: null, timer: 0, query: '', tag: null, color: null, when: '', day: '', app: null, prefs: { ...NOTE_PREFS } };
   try { Object.assign(notesUI.prefs, JSON.parse(localStorage.getItem('pady-notes-view') || '{}')); } catch (_) { /* defaults */ }
 
   function setNotePref(key, value) {
@@ -3990,6 +3990,84 @@
     return notesUI.notes.slice().sort((a, b) => (p.pinnedFirst ? b.pinned - a.pinned : 0) || by(a, b));
   }
 
+  /* ---- Filtering by when a note was taken and the app it was taken in ---- */
+
+  const NOTE_WHEN = [['', 'Any date'], ['today', 'Today'], ['yesterday', 'Yesterday'], ['week', 'Last 7 days'], ['month', 'Last 30 days'], ['older', 'Older'], ['day', 'On a day…']];
+  /** Midnight `back` days ago, in local time. */
+  const dayStart = (back = 0) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - back); return d.getTime(); };
+  const isoDay = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
+  /** Was note `n` taken in the period `when` (one of [`NOTE_WHEN`])? */
+  function takenWhen(n, when, day) {
+    const c = n.created;
+    switch (when) {
+      case 'today': return c >= dayStart(0);
+      case 'yesterday': return c >= dayStart(1) && c < dayStart(0);
+      case 'week': return c >= dayStart(6);
+      case 'month': return c >= dayStart(29);
+      case 'older': return c < dayStart(29);
+      case 'day': {
+        if (!day) return true;
+        const [y, m, d] = day.split('-').map(Number);
+        return c >= new Date(y, m - 1, d).getTime() && c < new Date(y, m - 1, d + 1).getTime();
+      }
+      default: return true;
+    }
+  }
+
+  /** The app a note was taken in, as the filter knows it: its name, or '' for one written in Pady. */
+  const noteApp = (n) => (n.source ? noteSource(n.source) : '');
+
+  /** The date and app menus, built once so they keep the focus while the list repaints. */
+  function filterMenus() {
+    if (notesUI.whenSel) return;
+    notesUI.whenSel = h('select', { class: 'tag-chip tag-select', 'aria-label': 'When the note was taken', title: 'When the note was taken' });
+    notesUI.whenSel.addEventListener('change', () => {
+      notesUI.when = notesUI.whenSel.value;
+      if (notesUI.when === 'day' && !notesUI.day) notesUI.day = isoDay(Date.now());
+      paintNoteList();
+      if (notesUI.when === 'day') notesUI.dayInput.focus();
+    });
+    notesUI.dayInput = h('input', { class: 'tag-chip tag-date', type: 'date', 'aria-label': 'Day the note was taken' });
+    notesUI.dayInput.addEventListener('change', () => { notesUI.day = notesUI.dayInput.value; paintNoteList(); });
+    notesUI.appSel = h('select', { class: 'tag-chip tag-select', 'aria-label': 'App the note was taken in', title: 'The app you were in when you took the note' });
+    notesUI.appSel.addEventListener('change', () => { notesUI.app = notesUI.appSel.value === '*' ? null : notesUI.appSel.value; paintNoteList(); });
+    notesUI.chipSlot = h('span', { class: 'notes-slot' });
+    notesUI.allSlot = h('span', { class: 'notes-slot' });
+    notesUI.filters.replaceChildren(notesUI.allSlot, notesUI.whenSel, notesUI.dayInput, notesUI.appSel, notesUI.chipSlot);
+  }
+
+  function paintMenus() {
+    const notes = notesUI.notes;
+    // When: each period with how many notes were taken then.
+    notesUI.whenSel.replaceChildren(...NOTE_WHEN.map(([v, label]) => {
+      const n = v && v !== 'day' ? notes.filter((x) => takenWhen(x, v)).length : null;
+      return h('option', { value: v, disabled: n === 0 && notesUI.when !== v }, n == null ? label : `${label} · ${n}`);
+    }));
+    notesUI.whenSel.value = notesUI.when;
+    notesUI.whenSel.classList.toggle('is-on', !!notesUI.when);
+    notesUI.dayInput.hidden = notesUI.when !== 'day';
+    notesUI.dayInput.value = notesUI.day;
+    notesUI.dayInput.max = isoDay(Date.now());
+    // App: every app notes were taken in, most notes first, then the ones written here.
+    const apps = new Map();
+    for (const n of notes) { const a = noteApp(n); apps.set(a, (apps.get(a) || 0) + 1); }
+    if (notesUI.app != null && !apps.has(notesUI.app)) notesUI.app = null;
+    const named = [...apps].filter(([a]) => a).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    notesUI.appSel.hidden = !named.length;
+    notesUI.appSel.replaceChildren(
+      h('option', { value: '*' }, 'Any app'),
+      ...named.map(([a, n]) => h('option', { value: a }, `${a} · ${n}`)),
+      ...(apps.has('') ? [h('option', { value: '' }, `Written in Pady · ${apps.get('')}`)] : []));
+    notesUI.appSel.value = notesUI.app == null ? '*' : notesUI.app;
+    notesUI.appSel.classList.toggle('is-on', notesUI.app != null);
+  }
+
+  /** Every filter off: tags, colour, date and app (the search stays). */
+  function clearNoteFilters() {
+    notesUI.tag = null; notesUI.color = null; notesUI.when = ''; notesUI.app = null;
+  }
+
   function paintFilters() {
     const tags = new Map();
     for (const n of notesUI.notes) for (const t of noteTags(n.text)) tags.set(t, (tags.get(t) || 0) + 1);
@@ -3997,10 +4075,12 @@
     if (notesUI.tag && !tags.has(notesUI.tag)) notesUI.tag = null;
     if (notesUI.color && !colors.has(notesUI.color)) notesUI.color = null;
     const chip = (text, on, onClick, extra) => h('button', { class: 'tag-chip' + (on ? ' is-on' : ''), type: 'button', 'aria-pressed': String(on), onClick }, extra || '', text);
-    const all = !notesUI.tag && !notesUI.color;
-    notesUI.filters.hidden = !tags.size && !colors.size;
-    notesUI.filters.replaceChildren(
-      chip(`All ${notesUI.notes.length}`, all, () => { notesUI.tag = null; notesUI.color = null; paintNoteList(); }),
+    filterMenus();
+    paintMenus();
+    const all = !notesUI.tag && !notesUI.color && !notesUI.when && notesUI.app == null;
+    notesUI.filters.hidden = notesUI.notes.length < 2 && all;
+    notesUI.allSlot.replaceChildren(chip(`All ${notesUI.notes.length}`, all, () => { clearNoteFilters(); paintNoteList(); }));
+    notesUI.chipSlot.replaceChildren(
       ...NOTE_COLORS.filter(([c]) => colors.has(c)).map(([c, name]) => h('button', {
         class: 'note-swatch note-swatch--filter' + (notesUI.color === c ? ' is-on' : ''), type: 'button', 'data-color': c, title: `${name} notes`, 'aria-label': `${name} notes`, 'aria-pressed': String(notesUI.color === c),
         onClick: () => { notesUI.color = notesUI.color === c ? null : c; paintNoteList(); },
@@ -4016,7 +4096,9 @@
     const q = notesUI.query;
     const shown = sortedNotes().filter((n) => (!q || n.text.toLowerCase().includes(q) || (n.title || '').toLowerCase().includes(q))
       && (!notesUI.tag || noteTags(n.text).includes(notesUI.tag))
-      && (!notesUI.color || n.color === notesUI.color));
+      && (!notesUI.color || n.color === notesUI.color)
+      && takenWhen(n, notesUI.when, notesUI.day)
+      && (notesUI.app == null || noteApp(n) === notesUI.app));
     const none = !notesUI.notes.length && !notesUI.drafting;
     notesUI.grid.classList.toggle('is-empty', none);
     if (!notesUI.notes.length) {
@@ -4046,7 +4128,7 @@
     if (!shown.length) {
       notesUI.list.replaceChildren(h('div', { class: 'help notes-hint' }, 'No note matches.',
         h('div', { style: { 'margin-top': '8px' } }, h('button', { class: 'btn btn--sm', type: 'button', onClick: () => {
-          notesUI.search.value = ''; notesUI.query = ''; notesUI.tag = null; notesUI.color = null; paintNoteList();
+          notesUI.search.value = ''; notesUI.query = ''; clearNoteFilters(); paintNoteList();
         } }, 'Show all notes'))));
       return;
     }
