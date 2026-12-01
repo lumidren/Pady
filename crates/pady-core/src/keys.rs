@@ -92,6 +92,14 @@ impl KeyCombo {
         let shift_insert = self.key == Some(Key::Insert) && m.shift && !m.ctrl;
         (ctrl_v || shift_insert) && !m.alt && !m.super_key
     }
+
+    /// The cut shortcuts: Ctrl+X and Shift+Delete, with nothing else held.
+    pub fn is_cut(&self) -> bool {
+        let m = self.modifiers;
+        let ctrl_x = self.key == Some(Key::X) && m.ctrl && !m.shift;
+        let shift_delete = self.key == Some(Key::Delete) && m.shift && !m.ctrl;
+        (ctrl_x || shift_delete) && !m.alt && !m.super_key
+    }
 }
 
 #[derive(Debug, thiserror::Error, PartialEq)]
@@ -184,6 +192,16 @@ mod tests {
         // Win+V is Windows' clipboard history, Ctrl+Shift+V an app's own "paste plain".
         for other in ["win+v", "ctrl+shift+v", "ctrl+alt+v", "v", "insert", "ctrl+c", "ctrl"] {
             assert!(!other.parse::<KeyCombo>().unwrap().is_paste(), "{other}");
+        }
+    }
+
+    #[test]
+    fn cut_shortcuts_are_recognised() {
+        for cut in ["ctrl+x", "Control + X", "shift+delete", "shift+del"] {
+            assert!(cut.parse::<KeyCombo>().unwrap().is_cut(), "{cut}");
+        }
+        for other in ["ctrl+c", "ctrl+shift+x", "ctrl+alt+x", "win+x", "x", "delete", "ctrl+delete", "ctrl+v"] {
+            assert!(!other.parse::<KeyCombo>().unwrap().is_cut(), "{other}");
         }
     }
 

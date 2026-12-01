@@ -21,8 +21,8 @@ pub fn notice_for(s: &Settings, gesture: &Gesture, trigger: Option<&str>, action
     if matches!(gesture, Gesture::DragStart { .. } | Gesture::DragMove { .. } | Gesture::DragEnd) {
         return None;
     }
-    // Copying already shows "Copied" (from the clipboard); pasting has nothing to watch, so it says so here.
-    if is_combo(action, &["ctrl+c", "ctrl+x", "ctrl+insert"]) {
+    // Copying and cutting already show "Copied" or "Cut" (from the clipboard); pasting has nothing to watch, so it says so here.
+    if is_combo(action, &["ctrl+c", "ctrl+x", "ctrl+insert", "shift+delete"]) {
         return None;
     }
     // Switching the keyboard language shows the new language itself (when that notice is on).

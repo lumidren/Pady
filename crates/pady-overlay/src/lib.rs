@@ -74,6 +74,9 @@ pub use look::{set_look, Look};
 pub enum Notice {
     /// Something was copied (from anywhere; what was copied is never read).
     Copied,
+    /// Something was cut: Ctrl+X, Shift+Delete or a gesture that cuts
+    /// (what was cut is never read).
+    Cut,
     /// A gesture pasted.
     Pasted,
     /// A gesture was ignored because a full-screen game is in front.
@@ -101,6 +104,15 @@ pub enum Icon {
 pub fn quiet_clipboard(time: std::time::Duration) {
     #[cfg(windows)]
     toast::quiet_clipboard(time);
+    #[cfg(not(windows))]
+    let _ = time;
+}
+
+/// The next clipboard change within `time` comes from a gesture that cuts:
+/// announce it as "Cut", not "Copied".
+pub fn cut_coming(time: std::time::Duration) {
+    #[cfg(windows)]
+    toast::cut_coming(time);
     #[cfg(not(windows))]
     let _ = time;
 }

@@ -213,7 +213,7 @@ On Windows, Pady draws its own small notices. They never take focus or clicks.
 
 | Notice or effect | Default | What it shows |
 |---|---|---|
-| Copied | On | A pill in the top-right corner when you copy in the app in front. Pady is told *that* you copied, never *what*. |
+| Copied, Cut | On | A pill in the top-right corner when you copy or cut in the app in front, with scissors for a cut (Ctrl+X, Shift+Delete or a gesture). Pady is told *that* you copied, never *what*. |
 | Pasted, track changes, play/pause | On | Actions you couldn't otherwise see. |
 | Pinch steps | On | Counts each zoom step while you pinch. |
 | Gestures paused | On | Says when a gesture was skipped because a full-screen game is in front. |

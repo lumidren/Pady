@@ -9,7 +9,9 @@
 //! sleeps in `GetMessageW`.
 //!
 //! "Copied" comes from the clipboard's change notification: Pady is told
-//! *that* something was copied and never reads what. Plenty of programs
+//! *that* something was copied and never reads what. It says "Cut" instead
+//! when Ctrl+X or Shift+Delete is held as the change arrives, or a gesture
+//! that cuts has just pressed them. Plenty of programs
 //! write the clipboard on their own (clipboard managers, cloud clipboard
 //! sync, password managers clearing it, apps filling in a format while you
 //! paste), so a change only counts when the app you are using made it, right
@@ -45,7 +47,8 @@ use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::SystemInformation::GetTickCount;
 use windows::Win32::UI::HiDpi::{SetThreadDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetAsyncKeyState, GetKeyboardLayout, GetLastInputInfo, LASTINPUTINFO, VK_CONTROL, VK_INSERT, VK_SHIFT, VK_V,
+    GetAsyncKeyState, GetKeyboardLayout, GetLastInputInfo, LASTINPUTINFO, VK_CONTROL, VK_DELETE, VK_INSERT, VK_SHIFT,
+    VK_V, VK_X,
 };
 use windows::Win32::UI::WindowsAndMessaging::*;
 
@@ -68,6 +71,8 @@ const LANGUAGE_SOON_CHECKS: u8 = 20;
 const CLASS: PCWSTR = w!("PadyToast");
 
 const GLYPH_CHECK: u16 = 0xE73E;
+/// Scissors.
+const GLYPH_CUT: u16 = 0xE8C6;
 const GLYPH_PAUSE: u16 = 0xE769;
 /// One full turn of the aura's colours.
 const TURN: f32 = 2.6;
@@ -76,6 +81,7 @@ impl Notice {
     fn text(&self) -> &str {
         match self {
             Notice::Copied => "Copied",
+            Notice::Cut => "Cut",
             Notice::Pasted => "Pasted",
             Notice::Paused => "Gestures paused · full-screen game",
             Notice::Text { text, .. } => text,
@@ -85,6 +91,7 @@ impl Notice {
     fn glyph(&self) -> u16 {
         match self {
             Notice::Copied => GLYPH_CHECK,
+            Notice::Cut => GLYPH_CUT,
             Notice::Pasted => 0xE77F,
             Notice::Paused => GLYPH_PAUSE,
             Notice::Text { icon, .. } => match icon {
@@ -103,7 +110,7 @@ impl Notice {
 
     fn rest(&self) -> Duration {
         match self {
-            Notice::Copied | Notice::Pasted => Duration::from_millis(1500),
+            Notice::Copied | Notice::Cut | Notice::Pasted => Duration::from_millis(1500),
             Notice::Paused => Duration::from_millis(2800),
             Notice::Text { .. } => Duration::from_millis(1700),
         }
@@ -325,6 +332,8 @@ struct ClipboardChange {
     idle: Option<Duration>,
     /// Ctrl+V or Shift+Insert held: apps fill in clipboard formats on paste.
     pasting: bool,
+    /// Ctrl+X or Shift+Delete held: the change is a cut.
+    cutting: bool,
 }
 
 /// Until when (ms after [`epoch`]) Pady's own clipboard use, such as reading
@@ -344,6 +353,32 @@ pub fn quiet_clipboard(time: Duration) {
 
 fn clipboard_quiet() -> bool {
     (epoch().elapsed().as_millis() as u64) < QUIET_UNTIL.load(Ordering::Relaxed)
+}
+
+/// Until when (ms after [`epoch`]) a clipboard change comes from a gesture
+/// that cut. A gesture lets go of its keys before the app writes the
+/// clipboard, so they can't be seen held then.
+static CUT_UNTIL: AtomicU64 = AtomicU64::new(0);
+
+/// The next clipboard change within `time` is a cut.
+pub fn cut_coming(time: Duration) {
+    let until = (epoch().elapsed() + time).as_millis() as u64;
+    CUT_UNTIL.fetch_max(until, Ordering::Relaxed);
+}
+
+/// A gesture has just cut; asking uses it up.
+fn cut_expected() -> bool {
+    let now = epoch().elapsed().as_millis() as u64;
+    CUT_UNTIL.swap(0, Ordering::Relaxed) > now
+}
+
+/// The notice for a clipboard change that counts as yours.
+fn notice_for_change(c: &ClipboardChange, gesture_cut: bool) -> Notice {
+    if c.cutting || gesture_cut {
+        Notice::Cut
+    } else {
+        Notice::Copied
+    }
 }
 
 /// Long enough for a slow app to finish writing after the key press.
@@ -406,7 +441,8 @@ impl ClipboardChange {
                 .then(|| Duration::from_millis(u64::from(GetTickCount().wrapping_sub(info.dwTime))));
             let down = |key: u16| GetAsyncKeyState(i32::from(key)) < 0;
             let pasting = (down(VK_CONTROL.0) && down(VK_V.0)) || (down(VK_SHIFT.0) && down(VK_INSERT.0));
-            ClipboardChange { formats: CountClipboardFormats(), owner, foreground, idle, pasting }
+            let cutting = (down(VK_CONTROL.0) && down(VK_X.0)) || (down(VK_SHIFT.0) && down(VK_DELETE.0));
+            ClipboardChange { formats: CountClipboardFormats(), owner, foreground, idle, pasting, cutting }
         }
     }
 }
@@ -557,10 +593,11 @@ impl Toaster {
                         if clipboard_quiet() {
                             self.last_copy = seq;
                         } else if seq != self.last_copy {
-                            match not_your_copy(&ClipboardChange::now()) {
+                            let change = ClipboardChange::now();
+                            match not_your_copy(&change) {
                                 None => {
                                     self.last_copy = seq;
-                                    self.show(Notice::Copied);
+                                    self.show(notice_for_change(&change, cut_expected()));
                                 }
                                 Some(why) => self.explain(why),
                             }
@@ -919,7 +956,28 @@ mod tests {
             foreground: vec![42],
             idle: Some(Duration::from_millis(80)),
             pasting: false,
+            cutting: false,
         }
+    }
+
+    #[test]
+    fn a_cut_gets_its_own_notice() {
+        assert_eq!(notice_for_change(&copy_in_front(), false), Notice::Copied);
+        // Ctrl+X or Shift+Delete held as the clipboard changed.
+        let held = ClipboardChange { cutting: true, ..copy_in_front() };
+        assert!(looks_like_your_copy(&held));
+        assert_eq!(notice_for_change(&held, false), Notice::Cut);
+        // A gesture that cut, whose keys are already up.
+        assert_eq!(notice_for_change(&copy_in_front(), true), Notice::Cut);
+    }
+
+    #[test]
+    fn a_gesture_cut_is_used_once_and_runs_out() {
+        cut_coming(Duration::from_secs(5));
+        assert!(cut_expected(), "the change right after the gesture is the cut");
+        assert!(!cut_expected(), "the next one is a copy again");
+        cut_coming(Duration::ZERO);
+        assert!(!cut_expected(), "too late: the cut was never written");
     }
 
     #[test]
@@ -1141,7 +1199,7 @@ mod tests {
         for (dpi, light) in [(144, false), (144, true)] {
             let mut r = Renderer::new(Style { dpi, light }).expect("renderer");
             let hint = Notice::Text { text: "4-finger swipe up · Task view".into(), icon: Icon::Touch };
-            for notice in [Notice::Copied, Notice::Pasted, Notice::Paused, hint] {
+            for notice in [Notice::Copied, Notice::Cut, Notice::Pasted, Notice::Paused, hint] {
                 r.draw(&notice).expect("draw");
                 for (frame, (glow, turn)) in [(1.0f32, 0.0f32), (1.45, 0.35)].into_iter().enumerate() {
                     r.compose(glow, turn).expect("compose");
