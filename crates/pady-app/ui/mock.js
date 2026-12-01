@@ -440,6 +440,7 @@
       { id: 1, title: 'Ideas for the weekend', text: '- [x] book the cabin\n- [ ] hike the ridge trail\n- [ ] try the new ramen place\n\n#plans', created: now - 3 * 864e5, updated: now - 2 * 3600e3, pinned: true, color: 'yellow' },
       { id: 2, title: 'Meeting moved to 3pm', text: 'Room 4B. Bring the **Q3 numbers** and the `budget.xlsx` draft. #work', created: now - 5 * 3600e3, updated: now - 5 * 3600e3, source: 'outlook.exe', pinned: false, color: 'blue' },
       { id: 3, text: 'https://lumidren.github.io/Pady/\nShare this with the team #work', created: now - 864e5, updated: now - 864e5, source: 'chrome.exe', pinned: false },
+      { id: 5, title: 'Gift ideas', text: '- noise-cancelling headphones\n- a good notebook #plans', created: now - 40 * 864e5, updated: now - 40 * 864e5, source: 'chrome.exe', pinned: false },
       { id: 4, title: 'Reading list', text: '1. Deep Work\n2. The Design of Everyday Things\n3. Make Time\n#books', created: now - 6 * 864e5, updated: now - 4 * 864e5, pinned: false, color: 'green' },
     ];
   })();
