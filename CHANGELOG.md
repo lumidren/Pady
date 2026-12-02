@@ -1,16 +1,10 @@
 # Changelog
 
-## Unreleased
-
-### Added
-
-- **Pin a quick note.** A pin button in the quick note's corner (or Ctrl+P) keeps the note on screen, on top of other windows, when you click into another app, so you can copy things into it or read from it while you work. Closing it still saves it. While it's pinned, the Quick note gesture brings it back to the front, and does it again to save and close. Each new note starts unpinned.
-
-## 1.0.0 (2026-12-01)
+## 1.0.0 (2026-12-02)
 
 The first public release.
 
-Earlier builds were published under this number on 20 and 27 November 2026; this one replaces them and adds note titles, filters for notes, the "Cut" notice, the trim setting and the fixes listed below. If you installed an earlier build, download Pady again: a copy cannot update itself to a release with the same number.
+Earlier builds were published under this number on 20 and 27 November and 1 December 2026; this one replaces them and adds note titles, filters for notes, a pin for quick notes, the "Cut" notice, the trim setting and the fixes listed below. If you installed an earlier build, download Pady again: a copy cannot update itself to a release with the same number.
 
 Pady gives a precision touchpad 33 multi-finger gestures (taps, double and triple taps, holds, swipes, pinches and a three-finger drag) and lets each one run an action: a shortcut, volume, brightness, media keys, a link, an app, a command, the app switcher, a quick note. Gestures can differ per app, five starter presets get you going, and a first-run tutorial shows the basics. It runs as one small process in the tray, updates itself, keeps a backup of your settings before every change, and sends nothing anywhere.
 
@@ -20,6 +14,7 @@ Pady gives a precision touchpad 33 multi-finger gestures (taps, double and tripl
 - **Quick note.** A new action (under *Everyday*): do the gesture in any app and a small note opens by the cursor. Esc, Ctrl+Enter, a click elsewhere or the same gesture again saves it. It is made to be instant: while a Quick note gesture is set, the note's window is kept ready in the background, so the gesture only has to show it.
 - **Selected text in quick notes** (Settings › General, off by default). With it on, a quick note starts with the text you had selected. This is the one thing that makes Pady open the clipboard: it presses Ctrl+C, reads the text and puts back what was there, while the note is already on screen. In a terminal the note still starts empty, because Ctrl+C means something else there.
 - **Notes page.** Everything you jot down, in the app: search (matches are highlighted), `#tags`, colours, pins, to-do lists you can tick, a reading view, and sorting. Notes save as you type. Deleting has an **Undo**, Ctrl+N starts a note, Ctrl+F searches, and **Export all notes** writes them into one Markdown file. Notes are plain text in `notes.json` next to the config, on your computer only.
+- **Pin a quick note.** A pin button in the quick note's corner (or Ctrl+P) keeps the note on screen, on top of other windows, when you click into another app, so you can copy things into it or read from it while you work. Closing it still saves it. While it's pinned, the Quick note gesture brings it back to the front, and does it again to save and close. Each new note starts unpinned.
 - **A "Cut" notice.** Cutting (Ctrl+X, Shift+Delete, or a gesture bound to them) shows its own pill with scissors instead of "Copied". Cut from a right-click menu still says "Copied": Pady only sees that the clipboard changed, never what was in it or how.
 - **Clipboard history.** A new action that opens the system's own clipboard history (Win+V on Windows, Super+V on Linux desktops that have one), so a gesture can paste something you copied earlier.
 - **Notes have titles.** The open note has a title field above its text, and the list, the search, sorting by title, copying and the export all use it. Enter in the title moves on to the text. A note without a title, such as one taken with the Quick note gesture, is still shown by its first line.
