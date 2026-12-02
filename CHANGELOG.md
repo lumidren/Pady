@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Pin a quick note.** A pin button in the quick note's corner (or Ctrl+P) keeps the note on screen, on top of other windows, when you click into another app, so you can copy things into it or read from it while you work. Closing it still saves it. While it's pinned, the Quick note gesture brings it back to the front, and does it again to save and close. Each new note starts unpinned.
+
 ## 1.0.0 (2026-12-01)
 
 The first public release.

@@ -14,7 +14,9 @@
 //! the focus (Ctrl+C must reach the app in front); the text and the focus
 //! arrive a moment later.
 //!
-//! The same gesture again saves the note and closes it.
+//! The same gesture again saves the note and closes it. A pinned note stays
+//! when you click into another app; then the gesture first brings it back
+//! to the front, and saves and closes it only once it has the keyboard.
 
 use crate::notes::{self, Notes};
 use crate::{lock, Pady};
@@ -80,6 +82,9 @@ pub struct Quick {
     shown: AtomicBool,
     /// The user dragged it: it stays where they put it until it closes.
     moved: AtomicBool,
+    /// Pinned: clicking another app leaves it open (the page decides that);
+    /// closing it doesn't send the focus back to where it was opened.
+    pinned: AtomicBool,
     /// The page has loaded and listens: the window can be shown at once.
     ready: AtomicBool,
     /// Bumped whenever the note closes, so only the newest destroy timer acts.
@@ -131,6 +136,7 @@ impl Quick {
     fn close(&self, app: &AppHandle) {
         self.shown.store(false, Ordering::SeqCst);
         self.moved.store(false, Ordering::SeqCst);
+        self.pinned.store(false, Ordering::SeqCst);
         // A late size report from the page must not bring the note back.
         *lock(&self.job) = None;
         if let Some(window) = app.get_webview_window(LABEL) {
@@ -231,6 +237,15 @@ fn is_terminal(app: &str) -> bool {
 pub fn note(app: AppHandle) {
     let quick = app.state::<Quick>();
     if quick.shown.load(Ordering::SeqCst) {
+        // A pinned note you've left: back to it first.
+        if quick.pinned.load(Ordering::SeqCst) {
+            if let Some(window) = app.get_webview_window(LABEL) {
+                if !window.is_focused().unwrap_or(false) {
+                    give_focus(&window);
+                    return;
+                }
+            }
+        }
         let _ = app.emit_to(LABEL, "pady://quick-dismiss", ());
         return;
     }
@@ -301,8 +316,8 @@ pub fn quick_layout(app: AppHandle, quick: tauri::State<Quick>, id: u64, width: 
     }
 }
 
-/// What the note asks for: `close`, `drag`, `save` (with `text`) and
-/// `notes` (save, then open the Notes page).
+/// What the note asks for: `close`, `drag`, `pin`, `unpin`, `save` (with
+/// `text`) and `notes` (save, then open the Notes page).
 #[tauri::command]
 pub fn quick_act(
     app: AppHandle,
@@ -319,11 +334,20 @@ pub fn quick_act(
     if id != current {
         return Ok(()); // a click on a note that has moved on
     }
-    match kind.as_str() {
-        "close" => {
-            quick.close(&app);
+    // A pinned note may be closed while you work in another app: leave the
+    // focus there rather than sending it back to where the note was opened.
+    let back = |pinned: bool| {
+        if !pinned {
             focus(target);
         }
+    };
+    match kind.as_str() {
+        "close" => {
+            let pinned = quick.pinned.load(Ordering::SeqCst);
+            quick.close(&app);
+            back(pinned);
+        }
+        "pin" | "unpin" => quick.pinned.store(kind == "pin", Ordering::SeqCst),
         "drag" => {
             quick.moved.store(true, Ordering::SeqCst);
             if let Some(window) = app.get_webview_window(LABEL) {
@@ -332,8 +356,9 @@ pub fn quick_act(
         }
         "save" => {
             let text = text.unwrap_or_default();
+            let pinned = quick.pinned.load(Ordering::SeqCst);
             quick.close(&app);
-            focus(target);
+            back(pinned);
             if !text.trim().is_empty() {
                 app.state::<Notes>().save(None, None, &text, source)?;
                 notes::changed(&app);
