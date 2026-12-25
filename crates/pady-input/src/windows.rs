@@ -23,8 +23,12 @@ use windows::core::{w, PCWSTR};
 use windows::Win32::Devices::HumanInterfaceDevice::*;
 use windows::Win32::Foundation::{HANDLE, HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows::Win32::System::Power::RegisterSuspendResumeNotification;
-use windows::Win32::System::RemoteDesktop::{WTSRegisterSessionNotification, NOTIFY_FOR_THIS_SESSION};
+use windows::Win32::System::Power::{
+    RegisterSuspendResumeNotification, UnregisterSuspendResumeNotification, HPOWERNOTIFY,
+};
+use windows::Win32::System::RemoteDesktop::{
+    WTSRegisterSessionNotification, WTSUnRegisterSessionNotification, NOTIFY_FOR_THIS_SESSION,
+};
 use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::Input::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
@@ -101,7 +105,7 @@ fn run(
     }
     STATE.with(|s| *s.borrow_mut() = Some(State { frames, status, devices, parsers, buf: Vec::new() }));
 
-    let hwnd = match unsafe { create_sink_window() } {
+    let (hwnd, power) = match unsafe { create_sink_window() } {
         Ok(h) => h,
         Err(e) => {
             let _ = ready.send(Err(InputError::Os(format!("could not register for touchpad input: {e}"))));
@@ -116,13 +120,20 @@ fn run(
         while GetMessageW(&mut msg, None, 0, 0).as_bool() {
             DispatchMessageW(&msg);
         }
+        // Give back what the window signed up for: left registered, each
+        // listener (one per sleep, unlock or quiet spell) would leave its
+        // handles open for as long as Pady runs.
+        let _ = WTSUnRegisterSessionNotification(hwnd);
+        if let Some(power) = power {
+            let _ = UnregisterSuspendResumeNotification(power);
+        }
         let _ = DestroyWindow(hwnd);
     }
     STATE.with(|s| *s.borrow_mut() = None);
     log::info!("stopped listening for touchpad input");
 }
 
-unsafe fn create_sink_window() -> windows::core::Result<HWND> {
+unsafe fn create_sink_window() -> windows::core::Result<(HWND, Option<HPOWERNOTIFY>)> {
     let instance = GetModuleHandleW(None)?;
     let class = w!("PadyRawInputSink");
     let wc = WNDCLASSW {
@@ -155,13 +166,17 @@ unsafe fn create_sink_window() -> windows::core::Result<HWND> {
     RegisterRawInputDevices(&[device], size_of::<RAWINPUTDEVICE>() as u32)?;
     // Hear about waking from sleep and unlocking, to start clean afterwards.
     // Neither is essential, so a failure is only logged.
-    if let Err(e) = RegisterSuspendResumeNotification(HANDLE(hwnd.0), DEVICE_NOTIFY_WINDOW_HANDLE) {
-        log::warn!("no wake-from-sleep notifications: {e}");
-    }
+    let power = match RegisterSuspendResumeNotification(HANDLE(hwnd.0), DEVICE_NOTIFY_WINDOW_HANDLE) {
+        Ok(power) => Some(power),
+        Err(e) => {
+            log::warn!("no wake-from-sleep notifications: {e}");
+            None
+        }
+    };
     if let Err(e) = WTSRegisterSessionNotification(hwnd, NOTIFY_FOR_THIS_SESSION) {
         log::warn!("no unlock notifications: {e}");
     }
-    Ok(hwnd)
+    Ok((hwnd, power))
 }
 
 /// After sleep or the lock screen: register for touchpad input again, pick
