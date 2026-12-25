@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.0.1 (2026-12-25)
+
+A small fix release. Installed copies of 1.0.0 are offered it as an update.
 
 ### Fixed
 
